@@ -110,6 +110,8 @@ body.cmp #telBox{top:105px}
 body.cmp #tel{width:200px;height:73px}
 body.cmp #gm{width:73px;height:73px}
 body.cmp #tb .btn{font-size:10px;padding:3px 7px;min-height:26px}
+#bPause{position:fixed;z-index:9;left:max(10px,env(safe-area-inset-left));top:calc(max(6px,env(safe-area-inset-top)) + 158px);display:none;font-size:14px;padding:8px 14px;min-height:40px;box-shadow:0 2px 8px rgba(0,0,0,.4)}
+body.cmp #bPause{top:calc(max(6px,env(safe-area-inset-top)) + 100px);font-size:12px;padding:6px 10px;min-height:34px}
 /* menu */
 #menu{position:fixed;inset:0;z-index:20;background:radial-gradient(ellipse at top,#1d2229,#0a0b0d);overflow:auto;padding:18px max(16px,env(safe-area-inset-right)) 30px max(16px,env(safe-area-inset-left));touch-action:pan-y}
 #menu h1{margin:4px 0 2px;font:800 26px system-ui;letter-spacing:.5px}
@@ -145,6 +147,7 @@ th{color:var(--mu);font-weight:600;font-size:11px}
 <div id="next" class="hud"><b id="nxN">-</b> <span id="nxI"></span> <span id="tgt"></span></div>
 <div id="telBox" class="hud"><canvas id="tel" width="600" height="220"></canvas><canvas id="gm" width="200" height="200"></canvas></div>
 <div id="msg" class="hud"></div>
+<button class="btn or" id="bPause">☰ Menu</button>
 <div id="tb">
   <button class="btn" id="bCam">Câmera</button>
   <button class="btn" id="bTel">Telemetria</button>
@@ -586,7 +589,16 @@ function makeKart(color,opacity,num){
   const disp=new THREE.Mesh(new THREE.BoxGeometry(0.03,0.085,0.15),M(0x0d0f12,0.25,0.3)); disp.position.set(0.02,0.0,0); spin.add(disp);
   const scr=new THREE.Mesh(new THREE.PlaneGeometry(0.13,0.07),new THREE.MeshBasicMaterial({color:0x1d4d2e})); scr.position.set(0.004,0.0,0); scr.rotation.y=-Math.PI/2; spin.add(scr);
   const hands=[];
-  for(const s of[-1,1]){const h=new THREE.Mesh(new THREE.SphereGeometry(0.045,10,8),M(tr?color:0xd0222b,0.7));h.position.set(-0.01,0.02,0.145*s);spin.add(h);hands.push(h)}
+  const gloveR=M(tr?color:0xd0222b,0.65), gloveW=M(tr?color:0xf2f2f2,0.6), gloveK=M(tr?color:0x1a1a1a,0.7);
+  for(const s of[-1,1]){const h=new THREE.Group();h.position.set(0,0.035,0.15*s);h.rotation.x=s*0.25;h.scale.setScalar(1.2);spin.add(h);
+    // fingers wrapped around the rim (rim tube runs along local y here)
+    for(let f=0;f<4;f++){const fg=new THREE.Mesh(new THREE.TorusGeometry(0.03,0.0115,8,14,Math.PI*1.35),f===1?gloveW:gloveR);fg.rotation.x=Math.PI/2;fg.rotation.z=Math.PI*0.62;fg.position.y=-0.032+f*0.022;h.add(fg)}
+    const palm=new THREE.Mesh(new THREE.BoxGeometry(0.05,0.095,0.062),gloveR);palm.position.set(-0.038,0,0.012*s);h.add(palm);
+    const back=new THREE.Mesh(new THREE.BoxGeometry(0.012,0.07,0.05),gloveW);back.position.set(-0.064,0.004,0.012*s);h.add(back);
+    const knuck=new THREE.Mesh(new THREE.BoxGeometry(0.02,0.085,0.02),gloveK);knuck.position.set(-0.03,0,-0.028*s);h.add(knuck);
+    const thumb=limb(new THREE.Vector3(-0.02,0.04,0.0),new THREE.Vector3(0.01,0.07,-0.012*s),0.011,gloveR);h.add(thumb);
+    const wrist=new THREE.Object3D();wrist.position.set(-0.075,-0.01,0.02*s);h.add(wrist);
+    hands.push(wrist)}
   // driver
   const drv=new THREE.Group(); g.add(drv); g.drv=drv;
   const torso=new THREE.Mesh(new THREE.CylinderGeometry(0.17,0.15,0.5,14),suit); torso.position.set(-0.29,0.66,0); torso.rotation.z=0.32; drv.add(torso);
@@ -601,7 +613,11 @@ function makeKart(color,opacity,num){
     const shoe=new THREE.Mesh(new THREE.BoxGeometry(0.16,0.07,0.08),black);shoe.position.set(0.64,0.2,0.12*s);drv.add(shoe)}
   // arms (updated each frame to follow hands)
   g.arms=[];
-  for(const s of[-1,1]){const sh=new THREE.Vector3(-0.2,0.86,0.19*s);const up=limb(sh,sh.clone().add(new THREE.Vector3(0.2,-0.12,0)),0.042,suit);const lo=limb(sh,sh.clone().add(new THREE.Vector3(0.3,-0.1,0)),0.036,suit2);g.add(up,lo);g.arms.push({sh,up,lo,hand:hands[s<0?0:1],s})}
+  for(const s of[-1,1]){const sh=new THREE.Vector3(-0.2,0.86,0.19*s);
+    const up=limb(sh,sh.clone().add(new THREE.Vector3(0.2,-0.12,0)),0.046,suit);const lo=limb(sh,sh.clone().add(new THREE.Vector3(0.3,-0.1,0)),0.038,suit);
+    const cuff=limb(sh,sh.clone().add(new THREE.Vector3(0.3,-0.1,0)),0.043,suit2);
+    const elb=new THREE.Mesh(new THREE.SphereGeometry(0.045,10,8),suit), shs=new THREE.Mesh(new THREE.SphereGeometry(0.06,12,10),suit);shs.position.copy(sh);
+    g.add(up,lo,cuff,elb,shs);g.arms.push({sh,up,lo,cuff,elb,hand:hands[s<0?0:1],s})}
   g.traverse(o=>{if(o.isMesh){o.castShadow=!tr;o.receiveShadow=!tr}});
   return g;
 }
@@ -612,7 +628,8 @@ function updArms(g){
     const sh=a.sh, d=_hw.clone().sub(sh), L=d.length(), l1=0.28, l2=0.27;
     const mid=sh.clone().addScaledVector(d,0.5); const h=Math.sqrt(Math.max(0,l1*l1-(L/2)*(L/2)));
     mid.add(new THREE.Vector3(0,-0.4,0.9*a.s).normalize().multiplyScalar(h));
-    setLimb(a.up,sh,mid); setLimb(a.lo,mid,_hw)}
+    setLimb(a.up,sh,mid); setLimb(a.lo,mid,_hw); a.elb.position.copy(mid);
+    const c0=mid.clone().lerp(_hw,0.62); setLimb(a.cuff,c0,_hw)}
 }
 const kart=makeKart(0xf2c200,1,'12'); scene.add(kart);
 const ghost=makeKart(0x66ccff,0.35,'G'); scene.add(ghost); ghost.visible=false;
@@ -979,9 +996,9 @@ function buildAnalysis(){
   let vmaxL=0;for(let i=0;i<N;i++)vmaxL=Math.max(vmaxL,prof[i]);
   $('anaN').innerHTML=`Volta teórica (linha ideal, kart ${cfg.kart}cc, ${parseFloat(cfg.wt)} kg de piloto, pista ${({dry:'seca',green:'suja/fria',wet:'molhada'})[cfg.grip]}): <b>${fmt(theoTime)}</b> · velocidade máx. ${(vmaxL*3.6).toFixed(0)} km/h · aderência lateral ~${(K.mu*0.96).toFixed(2)} g. Referências reais na VP1000 (rental): ~52 s em ritmo competitivo e 55–60 s em baterias de lazer; a física foi calibrada para ficar nessa faixa. Pontos amarelos no mapa = início da frenagem; placas amarelas "FREIE" e cones laranja (ápice) aparecem na pista com a linha ideal ligada. Cor da linha: verde = rápido, vermelho = lento.${best?'<br>Seu melhor tempo nesta configuração: <b>'+fmt(best.t)+'</b>':''}`;
 }
-function openMenu(){running=false;$('menu').style.display='block';$('touch').style.display='none';buildAnalysis();resize()}
-function startDrive(){try{screen.orientation&&screen.orientation.lock&&screen.orientation.lock('landscape').catch(()=>{})}catch(e){}isTouch=isTouch||('ontouchstart' in window)||navigator.maxTouchPoints>0;initAudio();if(ac&&ac.state==='suspended')ac.resume();$('menu').style.display='none';$('touch').style.display=isTouch||('ontouchstart' in window)?'block':'none';if($('touch').style.display==='block')isTouch=true;running=true;last=performance.now();resize();updCam(0,true);msg('Siga até a linha de largada','#fff')}
-$('bGo').onclick=startDrive; $('bMenu').onclick=openMenu; $('bCam').onclick=()=>{camMode=(camMode+1)%3}; $('bTel').onclick=toggleTel; $('bRst').onclick=resetToTrack; $('bFs').onclick=goFull;
+function openMenu(){if(running)$('bGo').textContent='CONTINUAR PILOTANDO';running=false;$('bPause').style.display='none';$('menu').scrollTop=0;$('menu').style.display='block';$('touch').style.display='none';buildAnalysis();resize()}
+function startDrive(){try{screen.orientation&&screen.orientation.lock&&screen.orientation.lock('landscape').catch(()=>{})}catch(e){}$('bPause').style.display='block';try{if(!(history.state&&history.state.drive))history.pushState({drive:1},'')}catch(e){}isTouch=isTouch||('ontouchstart' in window)||navigator.maxTouchPoints>0;initAudio();if(ac&&ac.state==='suspended')ac.resume();$('menu').style.display='none';$('touch').style.display=isTouch||('ontouchstart' in window)?'block':'none';if($('touch').style.display==='block')isTouch=true;running=true;last=performance.now();resize();updCam(0,true);msg('Siga até a linha de largada','#fff')}
+$('bGo').onclick=startDrive; $('bPause').onclick=openMenu; addEventListener('popstate',()=>{if(running)openMenu()}); $('bMenu').onclick=openMenu; $('bCam').onclick=()=>{camMode=(camMode+1)%3}; $('bTel').onclick=toggleTel; $('bRst').onclick=resetToTrack; $('bFs').onclick=goFull;
 
 syncMenu(); rebuild(); resize(); requestAnimationFrame(loop);
 </script>
